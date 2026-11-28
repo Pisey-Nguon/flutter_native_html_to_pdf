@@ -1,6 +1,6 @@
 ## 3.1.1
-* Fix Android: PDF generation could hang, especially with repeated or concurrent conversions (#49). The WebView is now retained for the whole conversion and destroyed once it finishes, so it can't be garbage-collected mid-render
-* Fix iOS: PDF printing no longer stalls the main thread (#50). On iOS 16 and later, pagination and drawing run on a background queue when the formatter doesn't require main-thread rendering. Older iOS versions keep the existing path, and clickable hyperlink annotations are preserved
+* Fix Android: PDF generation could hang, especially with repeated or concurrent conversions ([#49](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/issues/49), reported by [@lielvan](https://github.com/lielvan); fixed in [PR #51](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/pull/51) by [@Pisey-Nguon](https://github.com/Pisey-Nguon)). The WebView is now retained for the whole conversion and destroyed once it finishes, so it can't be garbage-collected mid-render
+* Fix iOS: PDF printing no longer stalls the main thread ([PR #50](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/pull/50) by [@Adherentman](https://github.com/Adherentman)). On iOS 16 and later, pagination and drawing run on a background queue when the formatter doesn't require main-thread rendering. Older iOS versions keep the existing path, and clickable hyperlink annotations are preserved
 * Update Android build tooling for the latest Flutter SDK: Android Gradle Plugin 8.11.1, Gradle 9.1.0, Kotlin 2.2.20, and plugin compileSdk 36
 * Add an Android integration test for repeated and concurrent conversions
 
