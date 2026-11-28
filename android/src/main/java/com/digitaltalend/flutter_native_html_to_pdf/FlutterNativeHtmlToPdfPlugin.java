@@ -24,6 +24,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
 import io.flutter.plugin.common.MethodCall;
@@ -33,6 +35,9 @@ public class FlutterNativeHtmlToPdfPlugin implements FlutterPlugin, MethodChanne
 
     private MethodChannel channel;
     private Context context;
+
+    // Strong references to in-flight WebViews (main thread only).
+    private final Set<WebView> activeWebViews = new HashSet<>();
 
     // ------------------------------------------------------------------
     // FlutterPlugin
@@ -110,6 +115,48 @@ public class FlutterNativeHtmlToPdfPlugin implements FlutterPlugin, MethodChanne
                 .build();
     }
 
+    /**
+     * Wraps a Result so the WebView is released/destroyed exactly once, when the
+     * first (and only) result is delivered.
+     */
+    private MethodChannel.Result releasingResult(final WebView webView, final MethodChannel.Result delegate) {
+        final boolean[] done = {false};
+        return new MethodChannel.Result() {
+            private void release() {
+                activeWebViews.remove(webView);
+                try {
+                    webView.stopLoading();
+                    webView.destroy();
+                } catch (Exception ignored) {
+                }
+            }
+
+            @Override
+            public void success(Object value) {
+                if (done[0]) return;
+                done[0] = true;
+                release();
+                delegate.success(value);
+            }
+
+            @Override
+            public void error(@NonNull String code, String message, Object details) {
+                if (done[0]) return;
+                done[0] = true;
+                release();
+                delegate.error(code, message, details);
+            }
+
+            @Override
+            public void notImplemented() {
+                if (done[0]) return;
+                done[0] = true;
+                release();
+                delegate.notImplemented();
+            }
+        };
+    }
+
     // ------------------------------------------------------------------
     // convertHtmlToPdf – save to file
     // ------------------------------------------------------------------
@@ -121,10 +168,14 @@ public class FlutterNativeHtmlToPdfPlugin implements FlutterPlugin, MethodChanne
             final String targetName,
             final Double pageWidth,
             final Double pageHeight,
-            final MethodChannel.Result result) {
+            final MethodChannel.Result channelResult) {
 
         new Handler(Looper.getMainLooper()).post(() -> {
             WebView webView = new WebView(context);
+            // Strongly retain the WebView until a result is delivered, otherwise GC may
+            // reclaim it before onPageFinished fires and the Future never completes.
+            activeWebViews.add(webView);
+            final MethodChannel.Result result = releasingResult(webView, channelResult);
             webView.getSettings().setJavaScriptEnabled(true);
 
             webView.setWebViewClient(new WebViewClient() {
@@ -233,10 +284,14 @@ public class FlutterNativeHtmlToPdfPlugin implements FlutterPlugin, MethodChanne
             final String html,
             final Double pageWidth,
             final Double pageHeight,
-            final MethodChannel.Result result) {
+            final MethodChannel.Result channelResult) {
 
         new Handler(Looper.getMainLooper()).post(() -> {
             WebView webView = new WebView(context);
+            // Strongly retain the WebView until a result is delivered, otherwise GC may
+            // reclaim it before onPageFinished fires and the Future never completes.
+            activeWebViews.add(webView);
+            final MethodChannel.Result result = releasingResult(webView, channelResult);
             webView.getSettings().setJavaScriptEnabled(true);
 
             webView.setWebViewClient(new WebViewClient() {
