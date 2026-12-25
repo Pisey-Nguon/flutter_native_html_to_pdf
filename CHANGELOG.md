@@ -1,3 +1,16 @@
+## 3.2.0
+* Add **macOS** support using native `WKWebView` and `NSPrintOperation` ([#52](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/issues/52), requested by [@heihitesh](https://github.com/heihitesh))
+  * Supports macOS 11.0+ with both CocoaPods and Swift Package Manager (`macos/flutter_native_html_to_pdf`)
+  * Supports custom and landscape page sizes, `print-color-adjust: exact` backgrounds, clickable `<a href>` link annotations, and safe concurrent conversions
+* Add **Windows** support using Microsoft Edge `WebView2` (`ICoreWebView2_16::PrintToPdfStream` with fallback to `ICoreWebView2_7::PrintToPdf`) ([#52](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/issues/52))
+  * CMake automatically fetches `Microsoft.Web.WebView2` and bundles `WebView2Loader.dll` for `x64`, `arm64`, and `x86` (no manual `nuget.exe` setup required)
+  * Waits for fonts, images, and paint frames before exporting and automatically handles large HTML (> 2 MB) via temporary `file://` loading
+* Add **Web** support (`FlutterNativeHtmlToPdfWeb`, JS & WebAssembly compatible) ([#52](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/issues/52))
+  * Renders HTML in an offscreen same-origin browser `<iframe>` and builds multi-page PDF 1.4 binaries in pure Dart with clickable `<a href>` URI annotations
+  * `convertHtmlToPdfBytes` returns `Uint8List` PDF bytes; `convertHtmlToPdf` triggers a browser download of `<targetName>.pdf`
+  * Uses conditional `File` exports so `dart:io` is never imported on Web/Wasm builds
+* Update the example app to support Android, iOS, macOS, Windows, and Web cleanly, and add unit, browser, and macOS integration tests
+
 ## 3.1.1
 * Fix Android: PDF generation could hang, especially with repeated or concurrent conversions ([#49](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/issues/49), reported by [@lielvan](https://github.com/lielvan); fixed in [PR #51](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/pull/51) by [@Pisey-Nguon](https://github.com/Pisey-Nguon)). The WebView is now retained for the whole conversion and destroyed once it finishes, so it can't be garbage-collected mid-render
 * Fix iOS: PDF printing no longer stalls the main thread ([PR #50](https://github.com/Pisey-Nguon/flutter_native_html_to_pdf/pull/50) by [@Adherentman](https://github.com/Adherentman)). On iOS 16 and later, pagination and drawing run on a background queue when the formatter doesn't require main-thread rendering. Older iOS versions keep the existing path, and clickable hyperlink annotations are preserved

@@ -1,13 +1,11 @@
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:flutter/material.dart';
 import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import 'package:flutter_native_html_to_pdf/flutter_native_html_to_pdf.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 
 void main() {
   runApp(const MyApp());
@@ -21,6 +19,9 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+
   String? generatedPdfFilePath;
   Uint8List? generatedPdfBytes;
   PdfPageSize selectedPageSize = PdfPageSize.a4;
@@ -31,9 +32,18 @@ class _MyAppState extends State<MyApp> {
 
   final _htmlToPdfConverter = HtmlToPdfConverter();
 
-  @override
-  void initState() {
-    super.initState();
+  void _showStatus(String message, Color backgroundColor) {
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: backgroundColor,
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   @override
@@ -66,10 +76,10 @@ class _MyAppState extends State<MyApp> {
     if (!isCustomSize) {
       return selectedPageSize;
     }
-    
+
     final width = double.tryParse(_widthController.text) ?? 210;
     final height = double.tryParse(_heightController.text) ?? 297;
-    
+
     switch (_customUnit) {
       case 'mm':
         return PdfPageSize.fromMillimeters(
@@ -206,7 +216,7 @@ class _MyAppState extends State<MyApp> {
 </head>
 <body>
     <h1>Welcome to My Website!</h1>
-    <h2>Testing Colors and Fonts on iOS</h2>
+    <h2>Testing Colors and Fonts</h2>
     <p>This is a sample paragraph text with green color.</p>
     <div class="highlight">
         <p>This is highlighted text with yellow background.</p>
@@ -221,47 +231,34 @@ class _MyAppState extends State<MyApp> {
 
     try {
       final effectivePageSize = _getEffectivePageSize();
-      
-      // Show start toast
-      Fluttertoast.showToast(
-        msg: "Starting PDF generation with ${effectivePageSize.name} size...",
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.blue,
-        textColor: Colors.white,
+
+      _showStatus(
+        "Starting PDF generation with ${effectivePageSize.name} size...",
+        Colors.blue,
       );
 
-      Directory appDocDir = await getApplicationDocumentsDirectory();
-      final targetPath = appDocDir.path;
+      final targetPath =
+          kIsWeb ? '' : (await getApplicationDocumentsDirectory()).path;
       const targetFileName = "mytext";
-      final generatedPdfFile =
-          await _htmlToPdfConverter.convertHtmlToPdf(
+      final generatedPdfFile = await _htmlToPdfConverter.convertHtmlToPdf(
         html: htmlContent,
         targetDirectory: targetPath,
         targetName: targetFileName,
         pageSize: effectivePageSize,
       );
 
-      generatedPdfFilePath = generatedPdfFile.path;
+      setState(() {
+        generatedPdfFilePath = generatedPdfFile.path;
+      });
 
-      // Show success toast
-      Fluttertoast.showToast(
-        msg:
-            "PDF file generated successfully with ${effectivePageSize.name} size!",
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.green,
-        textColor: Colors.white,
+      _showStatus(
+        kIsWeb
+            ? "PDF download started: ${generatedPdfFile.path}"
+            : "PDF saved at: ${generatedPdfFile.path}",
+        Colors.green,
       );
     } catch (e) {
-      // Show error toast
-      Fluttertoast.showToast(
-        msg: "Failed to generate PDF file",
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.red,
-        textColor: Colors.white,
-      );
+      _showStatus("Failed to generate PDF file: $e", Colors.red);
     }
   }
 
@@ -307,20 +304,15 @@ class _MyAppState extends State<MyApp> {
 
     try {
       final effectivePageSize = _getEffectivePageSize();
-      final htmlContent = htmlTemplate.replaceAll('SELECTED_PAGE_SIZE', effectivePageSize.name);
-      
-      // Show start toast
-      Fluttertoast.showToast(
-        msg:
-            "Converting HTML to PDF bytes with ${effectivePageSize.name} size...",
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.blue,
-        textColor: Colors.white,
+      final htmlContent = htmlTemplate.replaceAll(
+          'SELECTED_PAGE_SIZE', effectivePageSize.name);
+
+      _showStatus(
+        "Converting HTML to PDF bytes with ${effectivePageSize.name} size...",
+        Colors.blue,
       );
 
-      final pdfBytes =
-          await _htmlToPdfConverter.convertHtmlToPdfBytes(
+      final pdfBytes = await _htmlToPdfConverter.convertHtmlToPdfBytes(
         html: htmlContent,
         pageSize: effectivePageSize,
       );
@@ -329,186 +321,163 @@ class _MyAppState extends State<MyApp> {
         generatedPdfBytes = pdfBytes;
       });
 
-      // Show success toast
-      Fluttertoast.showToast(
-        msg:
-            "PDF bytes generated successfully! (${pdfBytes.length} bytes, ${effectivePageSize.name})",
-        toastLength: Toast.LENGTH_LONG,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.green,
-        textColor: Colors.white,
+      _showStatus(
+        "PDF bytes generated! (${pdfBytes.length} bytes, ${effectivePageSize.name})",
+        Colors.green,
       );
-        } catch (e) {
+    } catch (e) {
       setState(() {
         generatedPdfBytes = null;
       });
-
-      // Show error toast
-      Fluttertoast.showToast(
-        msg: "Failed to generate PDF bytes",
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.red,
-        textColor: Colors.white,
-      );
+      _showStatus("Failed to generate PDF bytes: $e", Colors.red);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        home: Scaffold(
-      appBar: AppBar(
-        title: const Text("Flutter Native Html to PDF"),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const SizedBox(height: 20),
-              const Text(
-                'Select Page Size:',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              DropdownButton<String>(
-                value: isCustomSize ? 'custom' : selectedPageSize.name,
-                items: const [
-                  DropdownMenuItem(value: 'A4', child: Text('A4 (210mm x 297mm)')),
-                  DropdownMenuItem(value: 'Letter', child: Text('Letter (8.5" x 11")')),
-                  DropdownMenuItem(value: 'Legal', child: Text('Legal (8.5" x 14")')),
-                  DropdownMenuItem(value: 'A3', child: Text('A3 (297mm x 420mm)')),
-                  DropdownMenuItem(value: 'A5', child: Text('A5 (148mm x 210mm)')),
-                  DropdownMenuItem(value: 'Tabloid', child: Text('Tabloid (11" x 17")')),
-                  DropdownMenuItem(value: 'custom', child: Text('Custom Size...')),
-                ],
-                onChanged: (String? newValue) {
-                  if (newValue != null) {
-                    setState(() {
-                      isCustomSize = newValue == 'custom';
-                      if (!isCustomSize) {
-                        selectedPageSize = _getPageSizeByName(newValue);
+      scaffoldMessengerKey: _messengerKey,
+      home: Scaffold(
+        appBar: AppBar(
+          title: const Text("Flutter Native Html to PDF"),
+        ),
+        body: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 20),
+                const Text(
+                  'Select Page Size:',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                DropdownButton<String>(
+                  value: isCustomSize ? 'custom' : selectedPageSize.name,
+                  items: const [
+                    DropdownMenuItem(value: 'A4', child: Text('A4 (210mm x 297mm)')),
+                    DropdownMenuItem(value: 'Letter', child: Text('Letter (8.5" x 11")')),
+                    DropdownMenuItem(value: 'Legal', child: Text('Legal (8.5" x 14")')),
+                    DropdownMenuItem(value: 'A3', child: Text('A3 (297mm x 420mm)')),
+                    DropdownMenuItem(value: 'A5', child: Text('A5 (148mm x 210mm)')),
+                    DropdownMenuItem(value: 'Tabloid', child: Text('Tabloid (11" x 17")')),
+                    DropdownMenuItem(value: 'custom', child: Text('Custom Size...')),
+                  ],
+                  onChanged: (String? newValue) {
+                    if (newValue != null) {
+                      setState(() {
+                        isCustomSize = newValue == 'custom';
+                        if (!isCustomSize) {
+                          selectedPageSize = _getPageSizeByName(newValue);
+                        }
+                        generatedPdfFilePath = null;
+                        generatedPdfBytes = null;
+                      });
+                    }
+                  },
+                ),
+                if (isCustomSize) ..._buildCustomSizeInputs(),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  child: const Text("Generate PDF Bytes"),
+                  onPressed: () async {
+                    await generateExampleDocumentBytes();
+                  },
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  child: Text(kIsWeb
+                      ? "Download PDF File"
+                      : "Share PDF (from file)"),
+                  onPressed: () async {
+                    try {
+                      if (kIsWeb) {
+                        await generateExampleDocument();
+                        return;
                       }
-                      // Clear cached PDFs when page size changes
-                      generatedPdfFilePath = null;
-                      generatedPdfBytes = null;
-                    });
-                  }
-                },
-              ),
-              if (isCustomSize) ..._buildCustomSizeInputs(),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                child: const Text("Generate PDF Bytes"),
-                onPressed: () async {
-                  await generateExampleDocumentBytes();
-                },
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                child: const Text("Share PDF (from file)"),
-                onPressed: () async {
-                  try {
-                    // Generate if not already generated
-                    if (generatedPdfFilePath == null) {
-                      await generateExampleDocument();
-                    }
 
-                    if (generatedPdfFilePath != null) {
-                      Fluttertoast.showToast(
-                        msg: "Preparing to share PDF...",
-                        toastLength: Toast.LENGTH_SHORT,
-                        gravity: ToastGravity.BOTTOM,
-                        backgroundColor: Colors.orange,
-                        textColor: Colors.white,
-                      );
-                      await SharePlus.instance.share(ShareParams(
-                        title: "Generated PDF Document",
-                        text: "Here is the PDF document generated from HTML.",
-                        subject: "Generated PDF",
-                        files: [XFile(generatedPdfFilePath!, mimeType: 'application/pdf')],
-                      ));
-                    } else {
-                      Fluttertoast.showToast(
-                        msg: "ERROR: Failed to generate PDF file",
-                        toastLength: Toast.LENGTH_SHORT,
-                        gravity: ToastGravity.BOTTOM,
-                        backgroundColor: Colors.red,
-                        textColor: Colors.white,
-                      );
-                    }
-                  } catch (e) {
-                    Fluttertoast.showToast(
-                      msg: "Error sharing PDF: $e",
-                      toastLength: Toast.LENGTH_SHORT,
-                      gravity: ToastGravity.BOTTOM,
-                      backgroundColor: Colors.red,
-                      textColor: Colors.white,
-                    );
-                  }
-                },
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                child: const Text("Share PDF (from bytes)"),
-                onPressed: () async {
-                  try {
-                    if (generatedPdfBytes == null) {
-                      await generateExampleDocumentBytes();
-                    }
+                      if (generatedPdfFilePath == null) {
+                        await generateExampleDocument();
+                      }
 
-                    if (generatedPdfBytes != null) {
-                      Fluttertoast.showToast(
-                        msg: "Creating temporary file for sharing...",
-                        toastLength: Toast.LENGTH_SHORT,
-                        gravity: ToastGravity.BOTTOM,
-                        backgroundColor: Colors.orange,
-                        textColor: Colors.white,
-                      );
-
-                      // Save bytes to temporary file for sharing
-                      final tempDir = await getTemporaryDirectory();
-                      final tempFile =
-                          File('${tempDir.path}/temp_pdf_from_bytes.pdf');
-                      await tempFile.writeAsBytes(generatedPdfBytes!);
-                      await SharePlus.instance.share(ShareParams(
-                        title: "Generated PDF Document",
-                        text: "Here is the PDF document generated from HTML.",
-                        subject: "Generated PDF",
-                        files: [XFile(tempFile.path, mimeType: 'application/pdf')],
-                      ));
-                    } else {
-                      Fluttertoast.showToast(
-                        msg: "ERROR: Still no PDF bytes after regeneration",
-                        toastLength: Toast.LENGTH_SHORT,
-                        gravity: ToastGravity.BOTTOM,
-                        backgroundColor: Colors.red,
-                        textColor: Colors.white,
-                      );
+                      if (generatedPdfFilePath != null) {
+                        _showStatus("Preparing to share PDF...", Colors.orange);
+                        await SharePlus.instance.share(ShareParams(
+                          title: "Generated PDF Document",
+                          text: "Here is the PDF document generated from HTML.",
+                          subject: "Generated PDF",
+                          files: [
+                            XFile(generatedPdfFilePath!,
+                                mimeType: 'application/pdf')
+                          ],
+                        ));
+                      } else {
+                        _showStatus(
+                            "ERROR: Failed to generate PDF file", Colors.red);
+                      }
+                    } catch (e) {
+                      _showStatus("Error sharing PDF: $e", Colors.red);
                     }
-                  } catch (e) {
-                    Fluttertoast.showToast(
-                      msg: "Error sharing PDF: $e",
-                      toastLength: Toast.LENGTH_SHORT,
-                      gravity: ToastGravity.BOTTOM,
-                      backgroundColor: Colors.red,
-                      textColor: Colors.white,
-                    );
-                  }
-                },
-              ),
-              const SizedBox(height: 20),
-              Text(
-                generatedPdfBytes != null
-                    ? 'PDF Bytes: ${generatedPdfBytes!.length} bytes ready (${_getEffectivePageSize().name})'
-                    : 'Click button to generate PDF',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
+                  },
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  child: const Text("Share PDF (from bytes)"),
+                  onPressed: () async {
+                    try {
+                      if (generatedPdfBytes == null) {
+                        await generateExampleDocumentBytes();
+                      }
+
+                      if (generatedPdfBytes != null) {
+                        _showStatus("Preparing to share PDF bytes...",
+                            Colors.orange);
+                        await SharePlus.instance.share(ShareParams(
+                          title: "Generated PDF Document",
+                          text: "Here is the PDF document generated from HTML.",
+                          subject: "Generated PDF",
+                          files: [
+                            XFile.fromData(
+                              generatedPdfBytes!,
+                              name: 'document_from_bytes.pdf',
+                              mimeType: 'application/pdf',
+                            ),
+                          ],
+                        ));
+                      } else {
+                        _showStatus(
+                          "ERROR: Still no PDF bytes after regeneration",
+                          Colors.red,
+                        );
+                      }
+                    } catch (e) {
+                      _showStatus("Error sharing PDF: $e", Colors.red);
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  generatedPdfBytes != null
+                      ? 'PDF Bytes: ${generatedPdfBytes!.length} bytes ready (${_getEffectivePageSize().name})'
+                      : 'Click button to generate PDF',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                if (generatedPdfFilePath != null) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'PDF File: $generatedPdfFilePath',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
