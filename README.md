@@ -1,30 +1,42 @@
 # Flutter Native HTML to PDF
 
-A Flutter plugin that uses native WebView (Android WebView / iOS WKWebView) to render HTML and convert it to high-quality PDF files. Leverages native platform capabilities for accurate HTML rendering with full CSS support.
+A Flutter plugin that converts HTML into high-quality PDFs using each platform's native WebView or browser rendering engine — supporting **Android**, **iOS**, **macOS**, **Windows**, and **Web (JS & Wasm)**.
+
+## Platform Support
+
+| Platform | Rendering Engine | `convertHtmlToPdf` | `convertHtmlToPdfBytes` | Requirements |
+| :--- | :--- | :---: | :---: | :--- |
+| **Android** | Android `WebView` + `PrintDocumentAdapter` | ✅ Saves `.pdf` file | ✅ Returns `Uint8List` | Android API 21+ |
+| **iOS** | `WKWebView` + `UIPrintPageRenderer` | ✅ Saves `.pdf` file | ✅ Returns `Uint8List` | iOS 12.0+ (CocoaPods & SPM) |
+| **macOS** | `WKWebView` + `NSPrintOperation` | ✅ Saves `.pdf` file | ✅ Returns `Uint8List` | macOS 11.0+ (CocoaPods & SPM) |
+| **Windows** | Microsoft Edge `WebView2` (`PrintToPdf` / `PrintToPdfStream`) | ✅ Saves `.pdf` file | ✅ Returns `Uint8List` | Windows 10/11 + Edge WebView2 Runtime |
+| **Web** | Browser DOM `<iframe>` + Pure-Dart PDF 1.4 encoder | ✅ Triggers browser download | ✅ Returns `Uint8List` | Modern browsers (JS & Wasm) |
 
 ## Features
 
-- **Native WebView Rendering**: Uses Android WebView and iOS WKWebView for accurate HTML-to-PDF conversion
-- **Full CSS Support**: Complete support for modern CSS properties, layouts, fonts, and styling
-- **HTML to PDF File Conversion**: Convert HTML content into a PDF file and save it to a specified directory
-- **HTML to PDF Bytes Conversion**: Convert HTML content directly to `Uint8List` PDF data without saving to a file
-- **Customizable Page Sizes**: Support for A4, Letter, Legal, A3, A5, B5, Executive, Tabloid, and custom page sizes
-- **High-Quality Output**: Native rendering ensures professional-quality PDFs with accurate layout
+- **Cross-Platform Native Rendering**: Works on Android, iOS, macOS, Windows, and Web using real platform WebView/browser engines
+- **Full CSS Support**: Complete support for modern CSS3, flexbox, CSS Grid, background colors, borders, shadows, and custom fonts
+- **HTML to PDF File Conversion**: Save rendered HTML directly to a `.pdf` file (or trigger a browser `.pdf` download on Web)
+- **HTML to PDF Bytes Conversion**: Convert HTML directly into in-memory `Uint8List` PDF bytes for sharing, uploading, or previewing
+- **Customizable Page Sizes**: Built-in A4, Letter, Legal, A3, A5, B5, Executive, Tabloid, custom dimensions (points, mm, inches), and `.portrait` / `.landscape` orientations
+- **Clickable Hyperlinks**: Preserves `<a href>` links as clickable PDF annotations
+- **WebAssembly (Wasm) Ready**: Uses `package:web` and conditional `File` exports for full `flutter build web --wasm` compatibility
 
 ## Installation
 
 Add this to your package's `pubspec.yaml` file:
 
-dependencies:
 ```yaml
-  flutter_native_html_to_pdf: ^3.1.0
+dependencies:
+  flutter_native_html_to_pdf: ^3.2.0
 ```
 
 ## Usage
 
-### Convert HTML to PDF File
+### Convert HTML to PDF File (Android, iOS, macOS, Windows, Web)
 
 ```dart
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_native_html_to_pdf/flutter_native_html_to_pdf.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -41,19 +53,23 @@ const htmlContent = """
 </html>
 """;
 
-Directory appDocDir = await getApplicationDocumentsDirectory();
+// On Android, iOS, macOS, and Windows, pass a writable directory path.
+// On Web, this triggers a browser download of "my_document.pdf".
+final targetPath =
+    kIsWeb ? '' : (await getApplicationDocumentsDirectory()).path;
+
 final pdfFile = await converter.convertHtmlToPdf(
   html: htmlContent,
-  targetDirectory: appDocDir.path,
+  targetDirectory: targetPath,
   targetName: "my_document",
 );
 
-print('PDF saved at: ${pdfFile.path}');
+print('PDF output: ${pdfFile.path}');
 ```
 
-### Convert HTML to PDF Bytes
+### Convert HTML to PDF Bytes (Recommended for Web & In-Memory Workflows)
 
-For better performance when you don't need to save the PDF as a file:
+For better performance when you don't need to save the PDF to disk (or when targeting Flutter Web):
 
 ```dart
 import 'package:flutter_native_html_to_pdf/flutter_native_html_to_pdf.dart';
@@ -66,7 +82,7 @@ const htmlContent = """
 <head><title>Sample PDF</title></head>
 <body>
     <h1>Hello World!</h1>
-    <p>This PDF is generated as bytes.</p>
+    <p>This PDF is generated directly as bytes.</p>
 </body>
 </html>
 """;
@@ -76,15 +92,11 @@ final pdfBytes = await converter.convertHtmlToPdfBytes(
 );
 
 print('PDF size: ${pdfBytes.length} bytes');
-
-// Use the bytes directly (e.g., upload to server, share, etc.)
-// Or save to file if needed:
-// await File('path/to/file.pdf').writeAsBytes(pdfBytes);
 ```
 
 ### Custom Page Sizes
 
-You can specify different page sizes for your PDFs. The package supports common page sizes and custom dimensions:
+You can specify predefined or custom page sizes and orientations:
 
 ```dart
 import 'package:flutter_native_html_to_pdf/flutter_native_html_to_pdf.dart';
@@ -94,12 +106,12 @@ final converter = HtmlToPdfConverter();
 // Use a predefined page size
 final pdfFile = await converter.convertHtmlToPdf(
   html: htmlContent,
-  targetDirectory: appDocDir.path,
+  targetDirectory: targetPath,
   targetName: "my_document",
   pageSize: PdfPageSize.letter, // US Letter size
 );
 
-// Or create a custom page size (dimensions in points, 72 points = 1 inch)
+// Custom page size (dimensions in points, 72 points = 1 inch)
 final customPageSize = PdfPageSize.custom(
   width: 500,
   height: 700,
@@ -120,7 +132,7 @@ final inchPageSize = PdfPageSize.fromInches(
   name: 'Letter from inches',
 );
 
-// Get landscape/portrait orientation
+// Landscape / portrait orientation
 final landscapeA4 = PdfPageSize.a4.landscape;
 final portraitA4 = PdfPageSize.a4.portrait;
 ```
@@ -137,51 +149,60 @@ final portraitA4 = PdfPageSize.a4.portrait;
 
 **Note:** If no page size is specified, the default is A4.
 
-## Migration from v1.x and v2.x
+## Platform Setup & Notes
 
-If you're upgrading from version 1.x or 2.x, the API remains the same:
+### macOS
+- Uses native `WKWebView` + `NSPrintOperation` and supports both **CocoaPods** and **Swift Package Manager**.
+- Requires **macOS 11.0 or later** at runtime.
+- If your HTML loads external images or web fonts over HTTP/HTTPS in a sandboxed macOS app, enable outgoing network access in both `macos/Runner/DebugProfile.entitlements` and `macos/Runner/Release.entitlements`:
 
-```dart
-// Old (v1.x)
-final plugin = FlutterNativeHtmlToPdf();
-final pdfFile = await plugin.convertHtmlToPdf(...);
-
-// New (v2.x and v3.x)
-final converter = HtmlToPdfConverter();
-final pdfFile = await converter.convertHtmlToPdf(...);
+```xml
+<key>com.apple.security.network.client</key>
+<true/>
 ```
 
-**Note:** Version 3.0.0 uses native platform code (WebView) for better rendering quality compared to the pure Dart implementation in v2.x.
+### Windows
+- Uses the **Microsoft Edge WebView2 Runtime** (pre-installed on Windows 11 and modern Windows 10 systems).
+- During `flutter build windows`, CMake automatically downloads `Microsoft.Web.WebView2` and bundles `WebView2Loader.dll` alongside your app (for `x64`, `arm64`, and `x86`) — no manual `nuget.exe` installation is required.
+- Supports both small and large (> 2 MB) HTML documents (such as HTML with embedded base64 images).
 
-## Benefits of Native WebView Implementation
+### Web
+- Works with both standard **JS** (`flutter build web`) and **WebAssembly** (`flutter build web --wasm`) builds.
+- `convertHtmlToPdfBytes` renders HTML in an offscreen browser `<iframe>` and returns multi-page PDF bytes (`Uint8List`) with clickable `<a href>` link annotations.
+- `convertHtmlToPdf` generates the PDF bytes and automatically triggers a browser file download named `<targetName>.pdf` (browsers do not expose arbitrary local filesystem paths).
+- For external `<img>` elements from another domain, the remote server must provide CORS headers (`Access-Control-Allow-Origin`) to be captured into the canvas; base64 `data:` images always work offline.
 
-- **Accurate Rendering**: Native WebView provides the same rendering quality as a web browser
-- **Full CSS Support**: Complete support for modern CSS3 properties, flexbox, grid, and custom fonts
-- **Better Performance**: Optimized native rendering engine
-- **Professional Output**: High-quality PDFs suitable for production use
-- **Web Standards**: Full compatibility with HTML5 and CSS3 standards
+### Android
+If your HTML loads external images via HTTP/HTTPS, add the `INTERNET` permission to `android/app/src/main/AndroidManifest.xml`:
 
-## Platform Support
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
 
-- ✅ Android (uses Android WebView)
-- ✅ iOS (uses WKWebView)
+    <application>
+        ...
+    </application>
+</manifest>
+```
 
-**Note:** This version requires native platform support and currently works on Android and iOS.
+### iOS
+If your HTML loads non-HTTPS external images, configure App Transport Security in `ios/Runner/Info.plist`:
 
-## Note
+```xml
+<key>NSAppTransportSecurity</key>
+<dict>
+    <key>NSAllowsArbitraryLoads</key>
+    <true/>
+</dict>
+```
 
-The HTML content can be static or dynamic. You can use any valid HTML, including CSS styles and images.
+## CSS Styles, Fonts & Images
 
-### CSS Styles and Fonts
-
-This plugin fully supports CSS styling through native WebView rendering on both Android and iOS:
-- **Colors**: Background colors, text colors, border colors, gradients
-- **Fonts**: Font families, sizes, weights, styles (bold, italic, etc.), custom web fonts
-- **Layout**: Margins, padding, borders, flexbox, grid, positioning
-- **Modern CSS**: CSS3 properties, animations (static in PDF), transforms, shadows
-- **All standard CSS properties**: Native WebView ensures complete CSS compatibility
-
-**Example HTML with CSS:**
+This plugin supports modern HTML5 and CSS3 styling across all supported platforms (**Android, iOS, macOS, Windows, and Web**):
+- **Colors & Backgrounds**: Background colors, text colors, gradients, borders
+- **Typography**: Font families, sizes, weights, styles, and web fonts
+- **Layout**: Margins, padding, flexbox, CSS Grid, positioning, border-radius
+- **Images**: External HTTP/HTTPS URLs, base64 `data:` URIs, and local images (on native platforms)
 
 ```dart
 const htmlContent = """
@@ -219,59 +240,16 @@ const htmlContent = """
 """;
 ```
 
-### Using Images in HTML
+## Migration from v1.x and v2.x
 
-This plugin supports loading images in your HTML content, including:
-- **External images** via HTTP/HTTPS URLs (e.g., `https://example.com/image.jpg`)
-- **Base64 encoded images** (e.g., `data:image/png;base64,...`)
-- **Local file images** (with proper file:// URLs)
-
-**Important Configuration for External Images:**
-
-#### Android
-Add the INTERNET permission to your `android/app/src/main/AndroidManifest.xml`:
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET" />
-    
-    <application>
-        ...
-    </application>
-</manifest>
-```
-
-#### iOS
-Add App Transport Security settings to your `ios/Runner/Info.plist`:
-
-```xml
-<key>NSAppTransportSecurity</key>
-<dict>
-    <key>NSAllowsArbitraryLoads</key>
-    <true/>
-</dict>
-```
-
-**Example HTML with images:**
+If you're upgrading from version 1.x or 2.x, the API remains the same:
 
 ```dart
-const htmlContent = """
-<!DOCTYPE html>
-<html>
-<head>
-    <title>PDF with Images</title>
-</head>
-<body>
-    <h1>My Document</h1>
-    <img src="https://picsum.photos/200/300" alt="Sample image">
-    <p>Image from URL</p>
-</body>
-</html>
-""";
-```
+// Old (v1.x)
+final plugin = FlutterNativeHtmlToPdf();
+final pdfFile = await plugin.convertHtmlToPdf(...);
 
-**Note:** The native WebView automatically waits for images to load before generating the PDF. For optimal results with external images:
-- Ensure you have a stable internet connection
-- The plugin uses native WebView callbacks to detect when all images have finished loading
-- WebView rendering ensures accurate image placement and sizing
-- For faster generation, consider using base64 encoded images or local assets
+// New (v2.x and v3.x)
+final converter = HtmlToPdfConverter();
+final pdfFile = await converter.convertHtmlToPdf(...);
+```

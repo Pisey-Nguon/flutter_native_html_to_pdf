@@ -1,15 +1,15 @@
-/// A Flutter plugin for converting HTML to PDF using native WebView rendering.
+/// A Flutter plugin for converting HTML to PDF using native WebView/browser rendering.
 ///
-/// On **Android**, the HTML is loaded into an offscreen [WebView] and exported
-/// to PDF via the Android print framework (`PrintDocumentAdapter`).
-/// On **iOS**, the HTML is loaded into a [WKWebView] and the PDF data is
-/// produced with `WKWebView.createPDF` (iOS 14+) or `UIPrintPageRenderer`
-/// (iOS 12–13).
+/// - **Android**: Offscreen `WebView` exported via `PrintDocumentAdapter`.
+/// - **iOS**: Offscreen `WKWebView` exported via `UIPrintPageRenderer`.
+/// - **macOS**: Offscreen `WKWebView` exported via `NSPrintOperation`.
+/// - **Windows**: Offscreen Microsoft Edge `WebView2` exported via `PrintToPdf` / `PrintToPdfStream`.
+/// - **Web**: Native browser rendering via a hidden `<iframe>` producing multi-page PDF bytes (and optional browser download).
 ///
-/// Because native WebView engines do the rendering, the output faithfully
-/// reproduces the full range of HTML/CSS/JavaScript supported by the platform,
-/// including custom fonts, flexbox, CSS Grid, images, `@media print` rules,
-/// and more.
+/// Because native WebView/browser engines do the rendering, the output
+/// faithfully reproduces the full range of HTML/CSS/JavaScript supported by
+/// the platform, including custom fonts, flexbox, CSS Grid, images,
+/// `@media print` rules, and more.
 ///
 /// ## Usage
 ///
@@ -37,11 +37,11 @@ export 'src/html_to_pdf_converter.dart';
 export 'src/pdf_page_size.dart';
 
 // For backward compatibility, also export the main class with the old name
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'src/html_to_pdf_converter.dart';
 import 'src/pdf_page_size.dart';
+import 'src/platform_file.dart';
 
 /// Legacy class for backward compatibility.
 ///

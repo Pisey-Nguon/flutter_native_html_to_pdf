@@ -31,7 +31,6 @@ dependencies:
   cupertino_icons: ^1.0.9
   path_provider: ^2.1.5
   share_plus: ^13.1.0
-  fluttertoast: ^9.1.0
 
 
 dev_dependencies:

@@ -1,6 +1,6 @@
 name: flutter_native_html_to_pdf
-description: A Flutter plugin that uses native WebView (Android WebView / iOS WKWebView) to render HTML and convert it to a high-quality PDF file.
-version: 3.1.1
+description: A Flutter plugin that uses native WebView/browser rendering (Android, iOS, macOS, Windows, Web) to convert HTML into high-quality PDFs.
+version: 3.2.0
 homepage: https://github.com/Pisey-Nguon
 repository: https://github.com/Pisey-Nguon/flutter_native_html_to_pdf
 
@@ -11,6 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:
@@ -25,3 +28,10 @@ flutter:
         pluginClass: FlutterNativeHtmlToPdfPlugin
       ios:
         pluginClass: FlutterNativeHtmlToPdfPlugin
+      macos:
+        pluginClass: FlutterNativeHtmlToPdfPlugin
+      windows:
+        pluginClass: FlutterNativeHtmlToPdfPluginCApi
+      web:
+        pluginClass: FlutterNativeHtmlToPdfWeb
+        fileName: flutter_native_html_to_pdf_web.dart

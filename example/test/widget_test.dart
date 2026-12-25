@@ -1,27 +1,61 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_native_html_to_pdf_example/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter_native_html_to_pdf_example/main.dart';
-
 void main() {
-  testWidgets('Verify Platform version', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('flutter_native_html_to_pdf');
+  final fakePdfBytes = Uint8List.fromList('%PDF-1.4 sample bytes'.codeUnits);
+
+  setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      if (call.method == 'convertHtmlToPdfBytes') {
+        return fakePdfBytes;
+      }
+      if (call.method == 'convertHtmlToPdf') {
+        final args = call.arguments as Map;
+        return '${args['targetDirectory']}/${args['targetName']}.pdf';
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  testWidgets('renders controls and generates PDF bytes via plugin channel',
+      (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
 
-    // Verify that platform version is retrieved.
+    expect(find.text('Flutter Native Html to PDF'), findsOneWidget);
+    expect(find.text('Select Page Size:'), findsOneWidget);
+    expect(find.text('Generate PDF Bytes'), findsOneWidget);
+
+    await tester.tap(find.text('Generate PDF Bytes'));
+    await tester.pumpAndSettle();
+
     expect(
-      find.byWidgetPredicate(
-        (Widget widget) =>
-            widget is Text && widget.data!.startsWith('Running on:'),
-      ),
+      find.textContaining('PDF Bytes: ${fakePdfBytes.length} bytes ready (A4)'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('switches to custom page size inputs cleanly',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Custom Size...').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter custom dimensions:'), findsOneWidget);
+    expect(find.text('Width'), findsOneWidget);
+    expect(find.text('Height'), findsOneWidget);
   });
 }

@@ -1,19 +1,19 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 
 import 'pdf_page_size.dart';
+import 'platform_file.dart';
 
-/// Converts HTML content to PDF using the native platform's WebView engine.
+/// Converts HTML content to PDF using the native platform's WebView or browser engine.
 ///
-/// On Android the HTML is rendered in an offscreen [WebView] and exported
-/// via [PrintDocumentAdapter].  On iOS a [WKWebView] renders the HTML and
-/// the PDF is produced with `WKWebView.createPDF` (iOS 14+) or
-/// `UIPrintPageRenderer` (iOS 12/13).
+/// - **Android**: Offscreen `WebView` exported via `PrintDocumentAdapter`.
+/// - **iOS**: Offscreen `WKWebView` exported via `UIPrintPageRenderer`.
+/// - **macOS**: Offscreen `WKWebView` exported via `NSPrintOperation`.
+/// - **Windows**: Offscreen Microsoft Edge `WebView2` exported via `PrintToPdf` / `PrintToPdfStream`.
+/// - **Web**: Hidden browser `<iframe>` rendered and exported to multi-page PDF bytes (and optional browser download).
 ///
 /// Because rendering happens inside a real browser engine, the output is
 /// pixel-perfect and supports the full range of HTML/CSS/JavaScript that the
-/// platform WebView handles — including custom fonts, flexbox, grids, images,
+/// platform engine handles — including custom fonts, flexbox, grids, images,
 /// and `@media print` rules.
 class HtmlToPdfConverter {
   static const MethodChannel _channel =
